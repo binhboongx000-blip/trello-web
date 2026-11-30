@@ -4,6 +4,7 @@ import { mapOrder } from '~/utilis/sorts'
 import { DndContext, pointerWithin, rectIntersection, useSensor, useSensors, DragOverlay } from '@dnd-kit/core'
 import { arrayMove} from '@dnd-kit/sortable'
 import { useEffect, useState } from 'react'
+import { isEmpty } from 'lodash'
 
 import { MouseSensor, TouchSensor } from '~/customLibraries/DndKitSensors'
 
@@ -26,7 +27,7 @@ const pointerFirstCollisionDetection = (args) => {
   return pointerCollisions.length ? pointerCollisions : rectIntersection(args)
 }
 
-function BoardContent({ board }) {
+function BoardContent({ board, createNewColumn, createNewCard }) {
   // const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 10 } })
   const mouseSensor = useSensor(MouseSensor, { activationConstraint: { distance: 10 } })
   const touchSensor = useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 500 } })
@@ -41,12 +42,15 @@ function BoardContent({ board }) {
 
   useEffect(() => {
     const columns = mapOrder(board?.columns, board?.columnOrderIds, '_id').map(column => {
-      const cards = (column?.cards ?? []).filter(card => !card?.Fe_PlacehoderCard)
-      const normalizedCards = cards.length ? cards : [generatePlaceholderCard(column)]
+      const orderedCards = isEmpty(column?.cardOrderIds)
+        ? (column?.cards ?? [])
+        : mapOrder(column?.cards, column?.cardOrderIds, '_id')
+      const cards = orderedCards.filter(card => !card?.Fe_PlacehoderCard)
+      const normalizedCards = isEmpty(cards) ? [generatePlaceholderCard(column)] : cards
       return {
         ...column,
         cards: normalizedCards,
-        cardOrderIds: normalizedCards.map(card => card._id)
+        cardOrderIds: cards.map(card => card._id)
       }
     })
     setOrderedColumns(columns)
@@ -85,7 +89,7 @@ function BoardContent({ board }) {
       const activeRect = active?.rect?.current?.translated
       const isBelowOverCard = overCardIndex !== -1 && activeRect && over?.rect &&
         activeRect.top + activeRect.height / 2 > over.rect.top + over.rect.height / 2
-      const insertionIndex = overCardIndex === -1
+      const insertionIndex = isEmpty(targetCards) || overCardIndex === -1
         ? targetCards.length
         : overCardIndex + (isBelowOverCard ? 1 : 0)
       targetCards.splice(insertionIndex, 0, {
@@ -94,13 +98,13 @@ function BoardContent({ board }) {
       })
 
       const nextColumns = [...prevColumns]
-      const sourceCardsWithPlaceholder = sourceCards.length
-        ? sourceCards
-        : [generatePlaceholderCard(sourceColumn)]
+      const sourceCardsWithPlaceholder = isEmpty(sourceCards)
+        ? [generatePlaceholderCard(sourceColumn)]
+        : sourceCards
       nextColumns[sourceColumnIndex] = {
         ...sourceColumn,
         cards: sourceCardsWithPlaceholder,
-        cardOrderIds: sourceCardsWithPlaceholder.map(card => card._id)
+        cardOrderIds: sourceCards.map(card => card._id)
       }
       nextColumns[targetColumnIndex] = {
         ...targetColumn,
@@ -178,11 +182,12 @@ function BoardContent({ board }) {
             if (activeColumnIndex === -1 || activeColumnIndex !== overColumnIndex) return prevColumns
 
             const column = prevColumns[activeColumnIndex]
-            const oldIndex = column.cards.findIndex(card => card?._id === active.id)
-            const newIndex = column.cards.findIndex(card => card?._id === over.id)
+            const cardsWithoutPlaceholder = column.cards.filter(card => !card?.Fe_PlacehoderCard)
+            const oldIndex = cardsWithoutPlaceholder.findIndex(card => card?._id === active.id)
+            const newIndex = cardsWithoutPlaceholder.findIndex(card => card?._id === over.id)
             if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return prevColumns
 
-            const cards = arrayMove(column.cards, oldIndex, newIndex)
+            const cards = arrayMove(cardsWithoutPlaceholder, oldIndex, newIndex)
             const nextColumns = [...prevColumns]
             nextColumns[activeColumnIndex] = {
               ...column,
@@ -232,12 +237,14 @@ function BoardContent({ board }) {
           columns={orderedColumns}
           selectedItem={selectedItem}
           onSelectItem={setSelectedItem}
+          createNewColumn= {createNewColumn}
+          createNewCard={createNewCard}
         />
         <DragOverlay
           adjustScale={false}
           dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)' }}
         >
-          {activeDragItemType === ACTIVE_DRAG_ITEM_TYPE.COLUMN && <Column column={activeDragItemData} />}
+          {activeDragItemType === ACTIVE_DRAG_ITEM_TYPE.COLUMN && <Column column={activeDragItemData} createNewCard={createNewCard} />}
           {activeDragItemType === ACTIVE_DRAG_ITEM_TYPE.CARD && <CardPreview card={activeDragItemData} />}
         </DragOverlay>
       </Box>
