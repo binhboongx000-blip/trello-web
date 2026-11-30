@@ -22,9 +22,10 @@ import {useSortable} from '@dnd-kit/sortable'
 import {CSS} from '@dnd-kit/utilities'
 import TextField from '@mui/material/TextField'
 import CloseIcon from '@mui/icons-material/Close' 
+import { toast } from 'react-toastify'
 
 
-function Column({ column, selectedItem, onSelectItem }) {
+function Column({ column, selectedItem, onSelectItem, createNewCard }) {
   const {attributes, listeners, setNodeRef, transform, transition, isDragging} =
     useSortable({id: column._id, data: {...column}})
   const dndKidColumnStyle = {
@@ -48,14 +49,18 @@ function Column({ column, selectedItem, onSelectItem }) {
       const toggleOpenNewCardFrom = () => setOpenNewCardFrom(open => !open)
     
       const [newCardTitle, setNewCardTitle] = React.useState('')
-      const addNewCard = () =>{
-        if (!newCardTitle){
-          // console.error('please enter column title')
+      const addNewCard = async () =>{
+        if (!newCardTitle.trim()){
+          toast.error('please enter card title', {position: 'bottom-right' })
           return
         }
-        toggleOpenNewCardFrom()
-        setOpenNewCardFrom('')
-    
+        try {
+          await createNewCard?.(column._id, { title: newCardTitle.trim() })
+          setNewCardTitle('')
+          setOpenNewCardFrom(false)
+        } catch (error) {
+          toast.error(error?.response?.data?.message ?? 'Failed to create card', { position: 'bottom-right' })
+        }
       }
     
   return (
@@ -90,7 +95,7 @@ function Column({ column, selectedItem, onSelectItem }) {
                 fontWeight: 'bold',
                 cursor: 'pointer'
                 }}>
-                ({column?.title})
+                {column?.title}
               </Typography>
               <Box>
                 <Tooltip title ="More options">

@@ -27,7 +27,9 @@ function CardFace({ card, cardRef, style, attributes, listeners, isSelected = fa
         outline: isSelected ? '2px solid #4c9aff' : '2px solid transparent',
         outlineOffset: '-2px',
         overflow: 'unset',
-        display: card?.Fe_PlacehoderCard ? 'none' : 'block'
+        display: card?.Fe_PlacehoderCard ? 'none' : 'block',
+        border: '1px solid transparent',
+        '&:hover': { bordercolor: (theme) => theme.palette.primary.main}
       }}>
         {card?.cover && 
           <CardMedia sx={{ height: 140, pointerEvents: 'none' }} image={card?.cover} />

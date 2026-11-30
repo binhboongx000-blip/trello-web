@@ -6,18 +6,24 @@ import TextField from '@mui/material/TextField'
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable'
 import { useState } from 'react'
 import CloseIcon from '@mui/icons-material/Close'
+import { toast } from 'react-toastify'
 
 
-function ListColumns({ columns, selectedItem, onSelectItem }) {
+function ListColumns({ columns, selectedItem, onSelectItem, createNewColumn, createNewCard }) {
   const [openNewColumnFrom, setOpenNewColumnFrom] = useState(false)
   const toggleOpenNewColumnFrom = () => setOpenNewColumnFrom(!openNewColumnFrom)
 
   const [newColumnTitle, setNewColumnTitle] = useState('')
-  const addNewColumn = () =>{
+  const addNewColumn = async () =>{
     if (!newColumnTitle){
-      // console.error('please enter column title')
+      toast.error('please enter column title')
       return
     }
+    const newColumnData = {
+      title: newColumnTitle
+    }
+    await createNewColumn(newColumnData)
+
     toggleOpenNewColumnFrom()
     setOpenNewColumnFrom('')
 
@@ -45,6 +51,7 @@ function ListColumns({ columns, selectedItem, onSelectItem }) {
           column={column}
           selectedItem={selectedItem}
           onSelectItem={onSelectItem}
+          createNewCard={createNewCard}
         />
       ))}
         
