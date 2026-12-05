@@ -2,18 +2,18 @@ import Box from '@mui/material/Box'
 import ListColumns from './ListColumns/ListColumns'
 import { mapOrder } from '~/utilis/sorts'
 import { DndContext, pointerWithin, rectIntersection, useSensor, useSensors, DragOverlay } from '@dnd-kit/core'
-import { arrayMove} from '@dnd-kit/sortable'
+import { arrayMove } from '@dnd-kit/sortable'
 import { useEffect, useState } from 'react'
 import { isEmpty } from 'lodash'
 
 import { MouseSensor, TouchSensor } from '~/customLibraries/DndKitSensors'
 
-import  Column from './ListColumns/Column/Column'
+import Column from './ListColumns/Column/Column'
 import Card, { CardPreview } from './ListColumns/Column/ListCards/Card/Card'
 import { generatePlaceholderCard } from '~/utilis/fomatter'
 
 
-const ACTIVE_DRAG_ITEM_TYPE={
+const ACTIVE_DRAG_ITEM_TYPE = {
   COLUMN: 'ACTIVE_DRAG_ITEM_TYPE_COLUMN',
   CARD: 'ACTIVE_DRAG_ITEM_TYPE_CARD'
 }
@@ -27,11 +27,16 @@ const pointerFirstCollisionDetection = (args) => {
   return pointerCollisions.length ? pointerCollisions : rectIntersection(args)
 }
 
-function BoardContent({ board, createNewColumn, createNewCard }) {
-  // const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 10 } })
+function BoardContent({
+  board,
+  createNewColumn,
+  createNewCard,
+  updateBoardColumnOrder,
+  updateColumnCardOrder,
+  updateCardColumn
+}) {
   const mouseSensor = useSensor(MouseSensor, { activationConstraint: { distance: 10 } })
   const touchSensor = useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 500 } })
-  // const sensors = useSensors(pointerSensor)
   const sensors = useSensors(mouseSensor, touchSensor)
 
   const [orderedColumns, setOrderedColumns] = useState([])
@@ -56,7 +61,7 @@ function BoardContent({ board, createNewColumn, createNewCard }) {
     setOrderedColumns(columns)
   }, [board])
 
-  // Update the board state when a card crosses into a different column.
+  // Move a card between columns while dragging so its final position is visible on drop.
   const moveCardBetweenDifferentColumns = (
     overColumn,
     overCardId,
@@ -147,63 +152,91 @@ function BoardContent({ board, createNewColumn, createNewCard }) {
     }
   }
 
+  const handleCardDragEnd = ({ active, over }) => {
+    if (!over) {
+      if (initialColumns) setOrderedColumns(initialColumns)
+      return
+    }
+
+    const cardId = activeDragItemData?._id ?? active.id
+    const sourceColumn = initialColumns?.find(column =>
+      column?.cards?.some(card => card?._id === cardId)
+    )
+    const currentColumn = orderedColumns.find(column =>
+      column?.cards?.some(card => card?._id === cardId)
+    )
+
+    if (sourceColumn && currentColumn && sourceColumn._id !== currentColumn._id) {
+      const updatedSourceColumn = orderedColumns.find(column => column._id === sourceColumn._id)
+      Promise.all([
+        updateColumnCardOrder(updatedSourceColumn._id, updatedSourceColumn.cardOrderIds),
+        updateColumnCardOrder(currentColumn._id, currentColumn.cardOrderIds),
+        updateCardColumn(cardId, currentColumn._id)
+      ]).catch(error => {
+        setOrderedColumns(initialColumns)
+        console.error('Failed to move card between columns:', error)
+      })
+      return
+    }
+
+    const activeColumn = orderedColumns.find(column =>
+      column?.cards?.some(card => card?._id === active.id)
+    )
+    const overColumn = orderedColumns.find(column =>
+      column?._id === over.id || column?.cards?.some(card => card?._id === over.id)
+    )
+
+    if (activeColumn && overColumn && activeColumn._id !== overColumn._id) {
+      moveCardBetweenDifferentColumns(
+        overColumn,
+        over.id,
+        active,
+        over,
+        activeColumn,
+        activeDragItemData?._id,
+        activeDragItemData
+      )
+      return
+    }
+
+    const columnIndex = orderedColumns.findIndex(column => column._id === activeColumn?._id)
+    if (columnIndex === -1) return
+
+    const column = orderedColumns[columnIndex]
+    const cards = column.cards.filter(card => !card?.Fe_PlacehoderCard)
+    const oldIndex = cards.findIndex(card => card?._id === active.id)
+    const newIndex = cards.findIndex(card => card?._id === over.id)
+    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return
+
+    const reorderedCards = arrayMove(cards, oldIndex, newIndex)
+    const nextColumns = [...orderedColumns]
+    nextColumns[columnIndex] = {
+      ...column,
+      cards: reorderedCards,
+      cardOrderIds: reorderedCards.map(card => card._id)
+    }
+    setOrderedColumns(nextColumns)
+    updateColumnCardOrder(column._id, nextColumns[columnIndex].cardOrderIds).catch(error => {
+      setOrderedColumns(orderedColumns)
+      console.error('Failed to update column card order:', error)
+    })
+  }
+
   const handleDragEnd = (event) => {
     const { active, over } = event
 
     if (activeDragItemType === ACTIVE_DRAG_ITEM_TYPE.CARD) {
-      if (!over && initialColumns) {
-        setOrderedColumns(initialColumns)
-      } else if (over) {
-        const activeColumn = orderedColumns.find(column =>
-          column?.cards?.some(card => card?._id === active.id)
-        )
-        const overColumn = orderedColumns.find(column =>
-          column?._id === over.id || column?.cards?.some(card => card?._id === over.id)
-        )
-
-        if (activeColumn && overColumn && activeColumn._id !== overColumn._id) {
-          moveCardBetweenDifferentColumns(
-            overColumn,
-            over.id,
-            active,
-            over,
-            activeColumn,
-            activeDragItemData?._id,
-            activeDragItemData
-          )
-        } else {
-          setOrderedColumns(prevColumns => {
-            const activeColumnIndex = prevColumns.findIndex(column =>
-              column?.cards?.some(card => card?._id === active.id)
-            )
-            const overColumnIndex = prevColumns.findIndex(column =>
-              column?._id === over.id || column?.cards?.some(card => card?._id === over.id)
-            )
-            if (activeColumnIndex === -1 || activeColumnIndex !== overColumnIndex) return prevColumns
-
-            const column = prevColumns[activeColumnIndex]
-            const cardsWithoutPlaceholder = column.cards.filter(card => !card?.Fe_PlacehoderCard)
-            const oldIndex = cardsWithoutPlaceholder.findIndex(card => card?._id === active.id)
-            const newIndex = cardsWithoutPlaceholder.findIndex(card => card?._id === over.id)
-            if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return prevColumns
-
-            const cards = arrayMove(cardsWithoutPlaceholder, oldIndex, newIndex)
-            const nextColumns = [...prevColumns]
-            nextColumns[activeColumnIndex] = {
-              ...column,
-              cards,
-              cardOrderIds: cards.map(card => card._id)
-            }
-            return nextColumns
-          })
-        }
-      }
+      handleCardDragEnd({ active, over })
     } else if (activeDragItemType === ACTIVE_DRAG_ITEM_TYPE.COLUMN && over && active.id !== over.id) {
       const oldIndex = orderedColumns.findIndex(c => c._id === active.id)
       const newIndex = orderedColumns.findIndex(c => c._id === over.id)
       if (oldIndex !== -1 && newIndex !== -1) {
         const dndOrderedColumns = arrayMove(orderedColumns, oldIndex, newIndex)
         setOrderedColumns(dndOrderedColumns)
+        updateBoardColumnOrder(dndOrderedColumns.map(column => column._id)).catch(error => {
+          setOrderedColumns(orderedColumns)
+          console.error('Failed to update board column order:', error)
+        })
       }
     }
 

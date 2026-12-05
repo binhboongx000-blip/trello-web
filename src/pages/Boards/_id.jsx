@@ -3,7 +3,14 @@ import AppBar from '~/components/AppBar/AppBar'
 import BoardBar from  './BoardsBar/BoardBar'
 import BoardContent from './BoardContent/BoardContent'
 import { useEffect, useState } from 'react'
-import { fetchBoardDetailsAPI, createNewCardAPI, createNewColumnAPI } from '~/apis'
+import {
+  fetchBoardDetailsAPI,
+  createNewCardAPI,
+  createNewColumnAPI,
+  updateBoardDetailsAPI,
+  updateColumnDetailsAPI,
+  updateCardDetailsAPI
+} from '~/apis'
 
 function Board() {
   const [ board, setBoard ] = useState(null)
@@ -60,6 +67,47 @@ function Board() {
     return createdCard
   }
 
+  const updateBoardColumnOrder = async (columnOrderIds) => {
+    const updatedBoard = await updateBoardDetailsAPI(board._id, { columnOrderIds })
+    setBoard(previousBoard => ({ ...previousBoard, ...updatedBoard }))
+    return updatedBoard
+  }
+
+  const updateColumnCardOrder = async (columnId, cardOrderIds) => {
+    const updatedColumn = await updateColumnDetailsAPI(columnId, { cardOrderIds })
+    setBoard(previousBoard => ({
+      ...previousBoard,
+      columns: previousBoard.columns.map(column =>
+        column._id === columnId ? { ...column, ...updatedColumn } : column
+      )
+    }))
+    return updatedColumn
+  }
+
+  const updateCardColumn = async (cardId, columnId) => {
+    const updatedCard = await updateCardDetailsAPI(cardId, { columnId })
+    setBoard(previousBoard => {
+      let cardToMove = null
+      const columnsWithoutCard = previousBoard.columns.map(column => {
+        const card = (column.cards ?? []).find(item => item._id === cardId)
+        if (card) cardToMove = { ...card, ...updatedCard }
+        return {
+          ...column,
+          cards: (column.cards ?? []).filter(item => item._id !== cardId)
+        }
+      })
+
+      return {
+        ...previousBoard,
+        columns: columnsWithoutCard.map(column => column._id === columnId && cardToMove
+          ? { ...column, cards: [...column.cards, cardToMove] }
+          : column
+        )
+      }
+    })
+    return updatedCard
+  }
+
   return (
     <Container disableGutters maxWidth={false} sx={{ height: '100vh'}}>
       <AppBar />
@@ -68,6 +116,9 @@ function Board() {
         board={board}
         createNewColumn={createNewColumn}
         createNewCard={createNewCard}
+        updateBoardColumnOrder={updateBoardColumnOrder}
+        updateColumnCardOrder={updateColumnCardOrder}
+        updateCardColumn={updateCardColumn}
       />}
     </Container>
   )
