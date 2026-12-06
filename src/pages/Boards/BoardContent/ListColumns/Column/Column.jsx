@@ -23,9 +23,10 @@ import {CSS} from '@dnd-kit/utilities'
 import TextField from '@mui/material/TextField'
 import CloseIcon from '@mui/icons-material/Close' 
 import { toast } from 'react-toastify'
+import { useConfirm } from 'material-ui-confirm'
 
 
-function Column({ column, selectedItem, onSelectItem, createNewCard }) {
+function Column({ column, selectedItem, onSelectItem, createNewCard , deleteColumnDetails}) {
   const {attributes, listeners, setNodeRef, transform, transition, isDragging} =
     useSortable({id: column._id, data: {...column}})
   const dndKidColumnStyle = {
@@ -62,7 +63,32 @@ function Column({ column, selectedItem, onSelectItem, createNewCard }) {
           toast.error(error?.response?.data?.message ?? 'Failed to create card', { position: 'bottom-right' })
         }
       }
-    
+  
+  const confirmDeleteColumn = useConfirm()
+  const [deleteConfirmationPending, setDeleteConfirmationPending] = React.useState(false)
+  const handleDeleteColumn = () => {
+    setDeleteConfirmationPending(true)
+    handleClose()
+  }
+  const handleMenuExited = () => {
+    if (!deleteConfirmationPending) return
+    setDeleteConfirmationPending(false)
+    window.requestAnimationFrame(() => {
+      // Release focus from the closed menu before its app root is hidden by the dialog.
+      document.activeElement?.blur()
+      confirmDeleteColumn({
+        title: 'Delete Column',
+        description: 'Are you sure you want to delete this column? This action cannot be undone.',
+        // confirmationButtonProps: { autoFocus: true },
+        // allowClose: false
+      })
+      .then(({ confirmed }) => {
+        if (!confirmed) return
+        return deleteColumnDetails?.(column._id)
+      }).catch(() => {})
+    })
+  }
+
   return (
       <div ref={setNodeRef} style={dndKidColumnStyle} {...attributes} >
         <Box
@@ -116,14 +142,24 @@ function Column({ column, selectedItem, onSelectItem, createNewCard }) {
                   anchorEl={anchorEl}
                   open={open}
                   onClose={handleClose}
+                  onClick={handleClose}
+                  TransitionProps={{ onExited: handleMenuExited }}
                   slotProps={{
                     list: {
                       'aria-labelledby': buttonId
                     },
                   }}
                 >
-                  <MenuItem>
-                    <ListItemIcon><AddCardIcon fontSize="small" /></ListItemIcon>
+                  <MenuItem
+                    onClick={toggleOpenNewCardFrom}
+                    sx={{
+                      '&:hover': {
+                        color: 'success.light',
+                        '& .add-card-icon': { color: 'warning.dark' }
+                      }
+                    }}
+                  >
+                    <ListItemIcon><AddCardIcon className="add-card-icon" fontSize="small" /></ListItemIcon>
                     <ListItemText>Add new card</ListItemText>
                   </MenuItem>
                   <MenuItem>
@@ -139,9 +175,17 @@ function Column({ column, selectedItem, onSelectItem, createNewCard }) {
                     <ListItemText>Paste</ListItemText>
                   </MenuItem>
                   <Divider />
-                  <MenuItem>
-                    <ListItemIcon>< DeleteForeverIcon fontSize="small" /></ListItemIcon>
-                    <ListItemText>Remove This Column</ListItemText>
+                  <MenuItem
+                    onClick={handleDeleteColumn}
+                    sx={{
+                      '&:hover': {
+                        color: 'warning.dark',
+                        '& .delete-forever-icon': { color: 'warning.dark' }
+                      }
+                    }}
+                  >
+                    <ListItemIcon>< DeleteForeverIcon className='delete-forever-icon' fontSize="small" /></ListItemIcon>
+                    <ListItemText>Delete This Column</ListItemText>
                   </MenuItem>
                   <MenuItem>
                     <ListItemIcon><Cloud fontSize="small" /></ListItemIcon>

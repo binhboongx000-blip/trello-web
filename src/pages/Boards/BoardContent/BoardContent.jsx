@@ -33,7 +33,8 @@ function BoardContent({
   createNewCard,
   updateBoardColumnOrder,
   updateColumnCardOrder,
-  updateCardColumn
+  updateCardColumn,
+  deleteColumnDetails
 }) {
   const mouseSensor = useSensor(MouseSensor, { activationConstraint: { distance: 10 } })
   const touchSensor = useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 500 } })
@@ -272,6 +273,7 @@ function BoardContent({
           onSelectItem={setSelectedItem}
           createNewColumn= {createNewColumn}
           createNewCard={createNewCard}
+          deleteColumnDetails={deleteColumnDetails}
         />
         <DragOverlay
           adjustScale={false}
