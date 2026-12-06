@@ -9,7 +9,7 @@ import CloseIcon from '@mui/icons-material/Close'
 import { toast } from 'react-toastify'
 
 
-function ListColumns({ columns, selectedItem, onSelectItem, createNewColumn, createNewCard }) {
+function ListColumns({ columns, selectedItem, onSelectItem, createNewColumn, createNewCard, deleteColumnDetails }) {
   const [openNewColumnFrom, setOpenNewColumnFrom] = useState(false)
   const toggleOpenNewColumnFrom = () => setOpenNewColumnFrom(!openNewColumnFrom)
 
@@ -52,6 +52,7 @@ function ListColumns({ columns, selectedItem, onSelectItem, createNewColumn, cre
           selectedItem={selectedItem}
           onSelectItem={onSelectItem}
           createNewCard={createNewCard}
+          deleteColumnDetails={deleteColumnDetails}
         />
       ))}
         

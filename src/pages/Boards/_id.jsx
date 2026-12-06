@@ -1,125 +1,215 @@
-import Container from '@mui/material/Container'
-import AppBar from '~/components/AppBar/AppBar'
-import BoardBar from  './BoardsBar/BoardBar'
-import BoardContent from './BoardContent/BoardContent'
 import { useEffect, useState } from 'react'
+import Alert from '@mui/material/Alert'
+import Box from '@mui/material/Box'
+import CircularProgress from '@mui/material/CircularProgress'
+import Container from '@mui/material/Container'
+import { toast } from 'react-toastify'
+import AppBar from '~/components/AppBar/AppBar'
+import BoardBar from './BoardsBar/BoardBar'
+import BoardContent from './BoardContent/BoardContent'
 import {
   fetchBoardDetailsAPI,
   createNewCardAPI,
   createNewColumnAPI,
+  deleteColumnAPI,
   updateBoardDetailsAPI,
   updateColumnDetailsAPI,
   updateCardDetailsAPI
 } from '~/apis'
 
+// Replace this with the board ID from the route when routing is added.
+const BOARD_ID = '6b065fe0faf22d452a9b6ac0'
+
 function Board() {
-  const [ board, setBoard ] = useState(null)
+  const [board, setBoard] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
   useEffect(() => {
-    const boardID = '6b065fe0faf22d452a9b6ac0'
-    fetchBoardDetailsAPI(boardID).then(board => {
-      setBoard(board)
-    }).catch(error => {
-      console.error('Failed to fetch board details:', error)
-    })
+    let isActive = true
+
+    const loadBoard = async () => {
+      try {
+        const boardDetails = await fetchBoardDetailsAPI(BOARD_ID)
+        if (isActive) setBoard(boardDetails)
+      } catch (error) {
+        console.error('Failed to fetch board details:', error)
+        if (isActive) {
+          setLoadError(error?.response?.data?.message ?? 'Failed to load this board.')
+        }
+      } finally {
+        if (isActive) setLoading(false)
+      }
+    }
+
+    loadBoard()
+    return () => {
+      isActive = false
+    }
   }, [])
 
-  const createNewColumn = async (newColumnData) => {
+  const createNewColumn = async (columnData) => {
+    if (!board?._id) throw new Error('Board is not loaded yet.')
+
     const createdColumn = await createNewColumnAPI({
-      ...newColumnData,
+      ...columnData,
       boardId: board._id
     })
 
-    const newBoard = {
-      ...board,
-      columns: [...(board.columns ?? [])],
-      columnOrderIds: [...(board.columnOrderIds ?? [])]
-    }
-    newBoard.columns.push(createdColumn)
-    newBoard.columnOrderIds.push(createdColumn._id)
-    setBoard(newBoard)
+    setBoard(previousBoard => {
+      if (!previousBoard) return previousBoard
+      return {
+        ...previousBoard,
+        columns: [...(previousBoard.columns ?? []), createdColumn],
+        columnOrderIds: [...(previousBoard.columnOrderIds ?? []), createdColumn._id]
+      }
+    })
+
     return createdColumn
   }
 
-  const createNewCard = async (columnId, newCardData) => {
+  const createNewCard = async (columnId, cardData) => {
+    if (!board?._id) throw new Error('Board is not loaded yet.')
+
     const createdCard = await createNewCardAPI({
-      ...newCardData,
+      ...cardData,
       boardId: board._id,
       columnId
     })
 
-    const newBoard = {
-      ...board,
-      columns: (board.columns ?? []).map(column => ({
-        ...column,
-        cards: [...(column.cards ?? [])],
-        cardOrderIds: [...(column.cardOrderIds ?? [])]
-      }))
-    }
-    const columnToUpdate = newBoard.columns.find(
-      column => column._id === createdCard.columnId
-    )
+    setBoard(previousBoard => {
+      if (!previousBoard) return previousBoard
 
-    if (columnToUpdate) {
-      columnToUpdate.cards.push(createdCard)
-      columnToUpdate.cardOrderIds.push(createdCard._id)
-    }
-    setBoard(newBoard)
+      return {
+        ...previousBoard,
+        columns: (previousBoard.columns ?? []).map(column => {
+          if (column._id !== columnId) return column
+          return {
+            ...column,
+            cards: [...(column.cards ?? []), createdCard],
+            cardOrderIds: [...(column.cardOrderIds ?? []), createdCard._id]
+          }
+        })
+      }
+    })
+
     return createdCard
   }
 
+  const deleteColumnDetails = async (columnId) => {
+    try {
+      const res = await deleteColumnAPI(columnId)
+
+      setBoard(previousBoard => {
+        if (!previousBoard) return previousBoard
+        return {
+          ...previousBoard,
+          columns: (previousBoard.columns ?? []).filter(column => column._id !== columnId),
+          columnOrderIds: (previousBoard.columnOrderIds ?? []).filter(id => id !== columnId)
+        }
+      })
+
+      toast.success(res?.deleteResult ?? 'Column deleted successfully.', {
+        position: 'bottom-right'
+      })
+      return res
+    } catch (error) {
+      toast.error(error?.response?.data?.message ?? 'Failed to delete column.', {
+        position: 'bottom-right'
+      })
+      throw error
+    }
+  }
+
   const updateBoardColumnOrder = async (columnOrderIds) => {
+    if (!board?._id) throw new Error('Board is not loaded yet.')
+
     const updatedBoard = await updateBoardDetailsAPI(board._id, { columnOrderIds })
-    setBoard(previousBoard => ({ ...previousBoard, ...updatedBoard }))
+    setBoard(previousBoard => previousBoard
+      ? { ...previousBoard, ...updatedBoard, columnOrderIds }
+      : previousBoard
+    )
     return updatedBoard
   }
 
   const updateColumnCardOrder = async (columnId, cardOrderIds) => {
     const updatedColumn = await updateColumnDetailsAPI(columnId, { cardOrderIds })
-    setBoard(previousBoard => ({
-      ...previousBoard,
-      columns: previousBoard.columns.map(column =>
-        column._id === columnId ? { ...column, ...updatedColumn } : column
-      )
-    }))
+
+    setBoard(previousBoard => {
+      if (!previousBoard) return previousBoard
+      return {
+        ...previousBoard,
+        columns: (previousBoard.columns ?? []).map(column => column._id === columnId
+          ? { ...column, ...updatedColumn, cardOrderIds }
+          : column
+        )
+      }
+    })
+
     return updatedColumn
   }
 
   const updateCardColumn = async (cardId, columnId) => {
     const updatedCard = await updateCardDetailsAPI(cardId, { columnId })
+
     setBoard(previousBoard => {
-      let cardToMove = null
-      const columnsWithoutCard = previousBoard.columns.map(column => {
-        const card = (column.cards ?? []).find(item => item._id === cardId)
-        if (card) cardToMove = { ...card, ...updatedCard }
+      if (!previousBoard) return previousBoard
+
+      let movedCard = null
+      const columnsWithoutCard = (previousBoard.columns ?? []).map(column => {
+        const cards = column.cards ?? []
+        const card = cards.find(item => item._id === cardId)
+        if (card) movedCard = { ...card, ...updatedCard, columnId }
+
         return {
           ...column,
-          cards: (column.cards ?? []).filter(item => item._id !== cardId)
+          cards: cards.filter(item => item._id !== cardId),
+          cardOrderIds: (column.cardOrderIds ?? []).filter(id => id !== cardId)
         }
       })
 
+      if (!movedCard) return previousBoard
+
       return {
         ...previousBoard,
-        columns: columnsWithoutCard.map(column => column._id === columnId && cardToMove
-          ? { ...column, cards: [...column.cards, cardToMove] }
+        columns: columnsWithoutCard.map(column => column._id === columnId
+          ? {
+              ...column,
+              cards: [...column.cards, movedCard],
+              cardOrderIds: [...column.cardOrderIds, cardId]
+            }
           : column
         )
       }
     })
+
     return updatedCard
   }
 
   return (
-    <Container disableGutters maxWidth={false} sx={{ height: '100vh'}}>
+    <Container disableGutters maxWidth={false} sx={{ height: '100vh' }}>
       <AppBar />
-      <BoardBar board={board} />
-      {board && <BoardContent
-        board={board}
-        createNewColumn={createNewColumn}
-        createNewCard={createNewCard}
-        updateBoardColumnOrder={updateBoardColumnOrder}
-        updateColumnCardOrder={updateColumnCardOrder}
-        updateCardColumn={updateCardColumn}
-      />}
+
+      {loading ? (
+        <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '50vh' }}>
+          <CircularProgress />
+        </Box>
+      ) : loadError ? (
+        <Alert severity="error" sx={{ m: 2 }}>{loadError}</Alert>
+      ) : board ? (
+        <>
+          <BoardBar board={board} />
+          <BoardContent
+            board={board}
+            createNewColumn={createNewColumn}
+            createNewCard={createNewCard}
+            deleteColumnDetails={deleteColumnDetails}
+            updateBoardColumnOrder={updateBoardColumnOrder}
+            updateColumnCardOrder={updateColumnCardOrder}
+            updateCardColumn={updateCardColumn}
+          />
+        </>
+      ) : null}
     </Container>
   )
 }
