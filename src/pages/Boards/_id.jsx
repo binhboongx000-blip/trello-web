@@ -3,6 +3,7 @@ import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import CircularProgress from '@mui/material/CircularProgress'
 import Container from '@mui/material/Container'
+import { isEmpty } from 'lodash'
 import { toast } from 'react-toastify'
 import AppBar from '~/components/AppBar/AppBar'
 import BoardBar from './BoardsBar/BoardBar'
@@ -16,6 +17,8 @@ import {
   updateColumnDetailsAPI,
   updateCardDetailsAPI
 } from '~/apis'
+import { mapOrder } from '~/utilis/sorts'
+import { generatePlaceholderCard } from '~/utilis/fomatter'
 
 // Replace this with the board ID from the route when routing is added.
 const BOARD_ID = '6b065fe0faf22d452a9b6ac0'
@@ -31,6 +34,18 @@ function Board() {
     const loadBoard = async () => {
       try {
         const boardDetails = await fetchBoardDetailsAPI(BOARD_ID)
+        boardDetails.columns = mapOrder(boardDetails.columns, boardDetails.columnOrderIds, '_id')
+
+        boardDetails.columns.forEach(column => {
+          if (isEmpty(column.cards)) {
+            const placeholderCard = generatePlaceholderCard(column)
+            column.cards = [placeholderCard]
+            column.cardOrderIds = [placeholderCard._id]
+          } else {
+            column.cards = mapOrder(column.cards, column.cardOrderIds, '_id')
+          }
+        })
+
         if (isActive) setBoard(boardDetails)
       } catch (error) {
         console.error('Failed to fetch board details:', error)
