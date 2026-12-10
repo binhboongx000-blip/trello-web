@@ -24,9 +24,18 @@ import TextField from '@mui/material/TextField'
 import CloseIcon from '@mui/icons-material/Close' 
 import { toast } from 'react-toastify'
 import { useConfirm } from 'material-ui-confirm'
+import { createNewCardAPI, deleteColumnAPI } from '~/apis'
+import { useDispatch, useSelector } from 'react-redux'
+import {
+  addCardToCurrentActiveBoard,
+  removeColumnFromCurrentActiveBoard,
+  selectCurrentActiveBoard
+} from '~/redux/activeBoard/activeBoardSlice'
 
 
-function Column({ column, selectedItem, onSelectItem, createNewCard , deleteColumnDetails}) {
+function Column({ column, selectedItem, onSelectItem }) {
+  const board = useSelector(selectCurrentActiveBoard)
+  const dispatch = useDispatch()
   const {attributes, listeners, setNodeRef, transform, transition, isDragging} =
     useSortable({id: column._id, data: {...column}})
   const dndKidColumnStyle = {
@@ -50,19 +59,39 @@ function Column({ column, selectedItem, onSelectItem, createNewCard , deleteColu
       const toggleOpenNewCardFrom = () => setOpenNewCardFrom(open => !open)
     
       const [newCardTitle, setNewCardTitle] = React.useState('')
-      const addNewCard = async () =>{
-        if (!newCardTitle.trim()){
-          toast.error('please enter card title', {position: 'bottom-right' })
+      const addNewCard = async () => {
+        const title = newCardTitle.trim()
+        if (!title) {
+          toast.error('Please enter a card title.', { position: 'bottom-right' })
           return
         }
         try {
-          await createNewCard?.(column._id, { title: newCardTitle.trim() })
+          const createdCard = await createNewCardAPI({
+            title,
+            boardId: board?._id,
+            columnId: column._id
+          })
+          dispatch(addCardToCurrentActiveBoard({ columnId: column._id, card: createdCard }))
           setNewCardTitle('')
           setOpenNewCardFrom(false)
         } catch (error) {
-          toast.error(error?.response?.data?.message ?? 'Failed to create card', { position: 'bottom-right' })
+          toast.error(error?.response?.data?.message ?? 'Failed to create card.', { position: 'bottom-right' })
         }
       }
+
+  const deleteColumn = async () => {
+    try {
+      const result = await deleteColumnAPI(column._id)
+      dispatch(removeColumnFromCurrentActiveBoard(column._id))
+      toast.success(result?.deleteResult ?? 'Column deleted successfully.', {
+        position: 'bottom-right'
+      })
+    } catch (error) {
+      toast.error(error?.response?.data?.message ?? 'Failed to delete column.', {
+        position: 'bottom-right'
+      })
+    }
+  }
   
   const confirmDeleteColumn = useConfirm()
   const [deleteConfirmationPending, setDeleteConfirmationPending] = React.useState(false)
@@ -84,7 +113,7 @@ function Column({ column, selectedItem, onSelectItem, createNewCard , deleteColu
       })
       .then(({ confirmed }) => {
         if (!confirmed) return
-        return deleteColumnDetails?.(column._id)
+        return deleteColumn()
       }).catch(() => {})
     })
   }

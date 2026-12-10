@@ -29,12 +29,9 @@ const pointerFirstCollisionDetection = (args) => {
 
 function BoardContent({
   board,
-  createNewColumn,
-  createNewCard,
   updateBoardColumnOrder,
   updateColumnCardOrder,
-  updateCardColumn,
-  deleteColumnDetails
+  updateCardColumn
 }) {
   const mouseSensor = useSensor(MouseSensor, { activationConstraint: { distance: 10 } })
   const touchSensor = useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 500 } })
@@ -271,15 +268,12 @@ function BoardContent({
           columns={orderedColumns}
           selectedItem={selectedItem}
           onSelectItem={setSelectedItem}
-          createNewColumn= {createNewColumn}
-          createNewCard={createNewCard}
-          deleteColumnDetails={deleteColumnDetails}
         />
         <DragOverlay
           adjustScale={false}
           dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)' }}
         >
-          {activeDragItemType === ACTIVE_DRAG_ITEM_TYPE.COLUMN && <Column column={activeDragItemData} createNewCard={createNewCard} />}
+          {activeDragItemType === ACTIVE_DRAG_ITEM_TYPE.COLUMN && <Column column={activeDragItemData} />}
           {activeDragItemType === ACTIVE_DRAG_ITEM_TYPE.CARD && <CardPreview card={activeDragItemData} />}
         </DragOverlay>
       </Box>

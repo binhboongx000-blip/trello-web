@@ -7,26 +7,39 @@ import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortabl
 import { useState } from 'react'
 import CloseIcon from '@mui/icons-material/Close'
 import { toast } from 'react-toastify'
+import { createNewColumnAPI } from '~/apis'
+import { useDispatch, useSelector } from 'react-redux'
+import {
+  addColumnToCurrentActiveBoard,
+  selectCurrentActiveBoard
+} from '~/redux/activeBoard/activeBoardSlice'
 
 
-function ListColumns({ columns, selectedItem, onSelectItem, createNewColumn, createNewCard, deleteColumnDetails }) {
+function ListColumns({ columns, selectedItem, onSelectItem }) {
+  const board = useSelector(selectCurrentActiveBoard)
+  const dispatch = useDispatch()
   const [openNewColumnFrom, setOpenNewColumnFrom] = useState(false)
-  const toggleOpenNewColumnFrom = () => setOpenNewColumnFrom(!openNewColumnFrom)
+  const toggleOpenNewColumnFrom = () => setOpenNewColumnFrom(open => !open)
 
   const [newColumnTitle, setNewColumnTitle] = useState('')
-  const addNewColumn = async () =>{
-    if (!newColumnTitle){
-      toast.error('please enter column title')
+  const addNewColumn = async () => {
+    const title = newColumnTitle.trim()
+    if (!title) {
+      toast.error('Please enter a column title.')
       return
     }
-    const newColumnData = {
-      title: newColumnTitle
+
+    try {
+      const createdColumn = await createNewColumnAPI({
+        title,
+        boardId: board?._id
+      })
+      dispatch(addColumnToCurrentActiveBoard(createdColumn))
+      setNewColumnTitle('')
+      setOpenNewColumnFrom(false)
+    } catch (error) {
+      toast.error(error?.response?.data?.message ?? 'Failed to create column.')
     }
-    await createNewColumn(newColumnData)
-
-    toggleOpenNewColumnFrom()
-    setOpenNewColumnFrom('')
-
   }
 
   return (
@@ -51,8 +64,6 @@ function ListColumns({ columns, selectedItem, onSelectItem, createNewColumn, cre
           column={column}
           selectedItem={selectedItem}
           onSelectItem={onSelectItem}
-          createNewCard={createNewCard}
-          deleteColumnDetails={deleteColumnDetails}
         />
       ))}
         
