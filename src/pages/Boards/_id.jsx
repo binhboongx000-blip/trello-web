@@ -19,24 +19,25 @@ import {
   moveCardToColumn
 } from '~/redux/activeBoard/activeBoardSlice'
 import { useDispatch, useSelector } from 'react-redux'
+import { useParams } from 'react-router-dom'
 
 // Replace this with the board ID from the route when routing is added.
 
 
 function Board() {
   const board = useSelector(selectCurrentActiveBoard)
+  const { boardId } = useParams()
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const dispatch = useDispatch()
 
 
   useEffect(() => {
-    const BOARD_ID = '6b065fe0faf22d452a9b6ac0'
     let isActive = true
 
     const loadBoard = async () => {
       try {
-        await dispatch(fetchBoardDetailsAPI(BOARD_ID)).unwrap()
+        await dispatch(fetchBoardDetailsAPI(boardId)).unwrap()
       } catch (error) {
         console.error('Failed to fetch board details:', error)
         if (isActive) {
@@ -51,7 +52,7 @@ function Board() {
     return () => {
       isActive = false
     }
-  }, [dispatch])
+  }, [dispatch, boardId])
 
   const updateBoardColumnOrder = async (columnOrderIds) => {
     if (!board?._id) throw new Error('Board is not loaded yet.')
