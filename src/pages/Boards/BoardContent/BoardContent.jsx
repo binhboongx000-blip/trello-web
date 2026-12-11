@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box'
 import ListColumns from './ListColumns/ListColumns'
-import { mapOrder } from '~/utilis/sorts'
+import { mapOrder } from '~/utils/sorts'
 import { DndContext, pointerWithin, rectIntersection, useSensor, useSensors, DragOverlay } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { useEffect, useState } from 'react'
@@ -10,7 +10,7 @@ import { MouseSensor, TouchSensor } from '~/customLibraries/DndKitSensors'
 
 import Column from './ListColumns/Column/Column'
 import Card, { CardPreview } from './ListColumns/Column/ListCards/Card/Card'
-import { generatePlaceholderCard } from '~/utilis/fomatter'
+import { generatePlaceholderCard } from '~/utils/fomatter'
 
 
 const ACTIVE_DRAG_ITEM_TYPE = {

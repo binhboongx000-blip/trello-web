@@ -2,8 +2,8 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import axios from 'axios'
 import { isEmpty } from 'lodash'
 import { API_ROOT } from '~/utils/constants'
-import { generatePlaceholderCard } from '~/utilis/fomatter'
-import { mapOrder } from '~/utilis/sorts'
+import { generatePlaceholderCard } from '~/utils/fomatter'
+import { mapOrder } from '~/utils/sorts'
 
 const initialState = {
   currentActiveBoard: null

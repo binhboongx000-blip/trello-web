@@ -10,18 +10,22 @@ import { ConfirmProvider } from 'material-ui-confirm'
 import { Provider } from 'react-redux'
 import { store } from './redux/store.js'
 
+import { BrowserRouter } from 'react-router-dom'
+
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <Provider store={store}>
-    <CssVarsProvider theme={theme}>
-      <ConfirmProvider
-        defaultOptions={{
-          confirmationButtonProps: { autoFocus: true, color: 'secondary', variant: 'outlined' },
-          allowClose: false 
-      }}>
-        <CssBaseline />
-        <App />
-        <ToastContainer position="bottom-left" />
-      </ConfirmProvider>
-    </CssVarsProvider>
-  </Provider>
+  <BrowserRouter basename='/'>
+    <Provider store={store}>
+      <CssVarsProvider theme={theme}>
+        <ConfirmProvider
+          defaultOptions={{
+            confirmationButtonProps: { autoFocus: true, color: 'secondary', variant: 'outlined' },
+            allowClose: false 
+        }}>
+          <CssBaseline />
+          <App />
+          <ToastContainer position="bottom-left" />
+        </ConfirmProvider>
+      </CssVarsProvider>
+    </Provider>
+  </BrowserRouter>
 )
