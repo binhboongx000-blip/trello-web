@@ -293,6 +293,7 @@ function Column({ column, selectedItem, onSelectItem }) {
                 />
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1}}> 
                   <Button
+                    className="interceptor-loading"
                     onClick={addNewCard}
                     variant="contained" color="success" size="small"
                     sx={{
