@@ -1,5 +1,5 @@
 // TrungQuanDev: https://youtube.com/@trungquandev
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Avatar from '@mui/material/Avatar'
@@ -21,10 +21,19 @@ import {
 
 } from '~/utils/validators'
 import FieldErrorAlert from '~/components/Form/FieldErrorAlert'
+import { registerAPI } from '~/apis'
+import { toast } from 'react-toastify'
+
 function RegisterForm() {
   const { handleSubmit, register,formState: { errors }, watch } = useForm()
+  const navigate = useNavigate()
   const submitRegister = (data) => {
-    console.log('submit Register', data) 
+    const { email, password } = data
+    toast.promise( registerAPI({ email, password }),
+    { pending: 'Registering your account...', }
+  ).then(user => {
+    navigate(`/login?registeredEmail=${user.email}`, { replace: true })
+  })
   }
 
   return (
@@ -107,8 +116,13 @@ function RegisterForm() {
           </CardActions>
           <Box sx={{ padding: '0 1em 1em 1em', textAlign: 'center' }}>
             <Typography>Already have an account?</Typography>
-            <Link to="/login" style={{ textDecoration: 'none' }}>
-              <Typography sx={{ color: 'primary.main', '&:hover': { color: '#ffbb39' } }}>Log in!</Typography>
+            <Link to="/login" style={{ textDecoration: 'none', display: 'inline-block' }}>
+              <Typography
+                component="span"
+                sx={{ color: 'primary.main', '&:hover': { color: '#ffbb39' } }}
+              >
+                Log in!
+              </Typography>
             </Link>
           </Box>
         </MuiCard>

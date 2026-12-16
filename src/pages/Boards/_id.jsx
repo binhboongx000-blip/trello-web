@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
-import CircularProgress from '@mui/material/CircularProgress'
 import Container from '@mui/material/Container'
 import AppBar from '~/components/AppBar/AppBar'
+import PageLoadingSpinner from '~/components/Loading/PageLoadingSpinner'
 import BoardBar from './BoardsBar/BoardBar'
 import BoardContent from './BoardContent/BoardContent'
 import {
@@ -77,15 +76,13 @@ function Board() {
     return updatedCard
   }
 
+  if (loading) return <PageLoadingSpinner caption="Loading board..." />
+
   return (
     <Container disableGutters maxWidth={false} sx={{ height: '100vh' }}>
       <AppBar />
 
-      {loading ? (
-        <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '50vh' }}>
-          <CircularProgress />
-        </Box>
-      ) : loadError ? (
+      {loadError ? (
         <Alert severity="error" sx={{ m: 2 }}>{loadError}</Alert>
       ) : board ? (
         <>
